@@ -54,6 +54,8 @@ const lastMet=p=>[...S.meetings.filter(m=>m.person_id===p.id&&m.date<=today()).m
 const lab=(k,h)=>`<label>${t(k)}</label>${h}`,yn=(n,v)=>`<label class="yn"><input type="radio" name="${n}" value="1"${v?" checked":""}> ${t("yes")}</label> <label class="yn"><input type="radio" name="${n}" value="0"${v?"":" checked"}> ${t("no")}</label>`;
 function fld(o,pre,k){const v=esc(o[k]);
  if(k==="phone"){const ph=String(o.phone),c=CC.map(x=>x[0]).sort((a,b)=>b.length-a.length).find(x=>ph.startsWith(x+" "))||"";return lab(k,`<div class="row"><select id="${pre}-cc"><option value="">+</option>${CC.map(x=>`<option value="${x[0]}"${x[0]===c?" selected":""}>${x[0]} ${x[1]}</option>`).join("")}</select><input id="${pre}-phone" inputmode="tel" value="${esc(c?ph.slice(c.length).trim():ph)}"></div>`)}
+
+ if(k==="birthday"){const b=String(o.birthday||""),ny=/^\d{2}-\d{2}$/.test(b);return lab(k,`<input id="${pre}-birthday" type="date" value="${ny?"2000-"+b:esc(b)}"><div class="m">${t("noYear")}:</div>${yn("ny",ny)}`)}
  const ty=/^(first_met|last_known|date|due)$/.test(k)?"date":k==="time"?"time":"text";
  return lab(k,ML.has(k)?`<textarea id="${pre}-${k}" rows="${k==="notes"||k==="conversation"?5:3}">${v}</textarea>`:`<input id="${pre}-${k}" type="${ty}" value="${v}"${k==="birthday"?' placeholder="YYYY-MM-DD / MM-DD"':""}>`)}
 const nm=p=>esc(p.name)+(p.nickname?" ("+esc(p.nickname)+")":"");
@@ -62,7 +64,7 @@ function savePerson(p,isNew){const o={};PF.forEach(k=>{if(k!=="phone")o[k]=$("#f
  if(!o.name)return alert(t("name"));if(o.phone&&!/^(\+\d{1,3} )?\+?\d{6,15}$/.test(o.phone))return alert(t("phone"));
  for(const k of["first_met","last_known"])if(o[k]&&!/^\d{4}-\d{2}-\d{2}$/.test(o[k]))return alert(t(k));
  if(o.birthday&&!/^(\d{4}-)?\d{2}-\d{2}$/.test(o.birthday))return alert(t("birthday"));
- o.eligible=document.querySelector("input[name=el]:checked").value==="1";Object.assign(p,o,{updated_at:now()});if(isNew)S.people.push(p);S.sel=p.id;S.view="home";dirty();render()}
+ if(o.birthday&&document.querySelector("input[name=ny]:checked").value==="1")o.birthday=o.birthday.slice(5);o.eligible=document.querySelector("input[name=el]:checked").value==="1";Object.assign(p,o,{updated_at:now()});if(isNew)S.people.push(p);S.sel=p.id;S.view="home";dirty();render()}
 const book=p=>`<div class="card"><b>${nm(p)}</b><div class="m">${t("last_met")}: ${lastMet(p)||t("unknown")}\n${esc(p.notes)}</div></div>`+GR.map(([g,ks])=>{const r=ks.filter(k=>p[k]);return r.length?`<div class="card"><b>${t(g)}</b>${r.map(k=>`<div class="m"><b>${t(k)}</b>\n${esc(p[k])}</div>`).join("")}</div>`:""}).join("");
 const mCard=m=>{const p=S.people.find(x=>x.id===m.person_id);return `<div class="card"><b data-p="${esc(p.id)}">${nm(p)} | ${esc(m.date)} ${esc(m.time)}</b><div class="m">${["place","agenda","conversation","followup"].filter(k=>m[k]).map(k=>t(k)+": "+esc(m[k])).join("\n")}${m.due?"\n"+t("due")+": "+esc(m.due)+(m.done?" ✓":""):""}</div><div class="row"><button data-e="${esc(m.id)}">${t("editS")}</button><button class="d" data-d="${esc(m.id)}">${t("del")}</button></div></div>`};
 function render(){const a=$("#app");$("#about").textContent=t("about");$("#lang").value=S.lang;
