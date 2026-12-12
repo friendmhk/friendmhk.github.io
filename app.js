@@ -6,6 +6,14 @@ const PC=["id",...PF,"eligible","created_at","updated_at"],MC=["id","person_id",
 const S={lang:localStorage.getItem("fm-lang2")||"en",people:[],meetings:[],settings:null,file:"",pw:"",dirty:false,last:"",sel:null,q:"",open:false};
 const t=k=>L[S.lang][k],esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),id=()=>crypto.randomUUID(),now=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`};
 const bool=v=>v===true||/^(true|1|yes)$/i.test(String(v));
+function dlg(html,wire){return new Promise(res=>{const o=document.createElement("div");o.className="ov";o.innerHTML=`<div class="dlg" role="dialog">${html}</div>`;document.body.appendChild(o);const done=v=>{o.remove();res(v)};wire(o,done);const f=o.querySelector("input,button");if(f)f.focus()})}
+const note=(m,h)=>dlg(`<h3>${esc(h||"Friend Management")}</h3><div class="m">${esc(m)}</div><div class="row"><button class="p" data-k="ok">${t("okBtn")}</button></div>`,(o,d)=>{o.querySelector("[data-k=ok]").onclick=()=>d()});
+const askYes=m=>dlg(`<div class="m">${esc(m)}</div><div class="row"><button class="d" data-k="y">${t("okBtn")}</button><button data-k="n">${t("cancel")}</button></div>`,(o,d)=>{o.querySelector("[data-k=y]").onclick=()=>d(true);o.querySelector("[data-k=n]").onclick=()=>d(false)});
+const askPw=(msg,{confirm:cf=false,err=""}={})=>dlg(`<h3>${esc(msg)}</h3><div class="er" id="pwe">${esc(err)}</div><input type="password" id="pwa" autocomplete="off" autocapitalize="off" spellcheck="false">${cf?`<input type="password" id="pwb" placeholder="${esc(t("pwAgain"))}" autocomplete="off" autocapitalize="off" spellcheck="false">`:""}<div class="row"><button data-k="sh">${t("showPw")}</button></div><div class="row"><button class="p" data-k="ok">${t("okBtn")}</button><button data-k="no">${t("cancel")}</button></div>`,(o,d)=>{
+ const A=o.querySelector("#pwa"),B=o.querySelector("#pwb"),E=o.querySelector("#pwe"),sh=o.querySelector("[data-k=sh]");
+ const go=()=>{if(!A.value)return;if(cf){if(A.value.length<8){E.textContent=t("pwShort");return}if(A.value!==B.value){E.textContent=t("pwMismatch");return}}d(A.value)};
+ sh.onclick=()=>{const hide=A.type==="password";[A,B].forEach(x=>{if(x)x.type=hide?"text":"password"});sh.textContent=t(hide?"hidePw":"showPw")};
+ o.querySelector("[data-k=ok]").onclick=go;o.querySelector("[data-k=no]").onclick=()=>d(null);o.onkeydown=e=>{if(e.key==="Enter")go()}});
 async function load(buf,pw){
  const wb=await X.fromDataAsync(buf,pw?{password:pw}:undefined);
  const rows=n=>{const ws=wb.sheet(n);if(!ws)throw Error("Missing sheet: "+n);const v=ws.usedRange().value(),h=v[0];return v.slice(1).filter(r=>r.some(c=>c!==undefined&&c!=="")).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]===undefined?"":r[i]])))};
@@ -28,23 +36,23 @@ const mk=()=>({people:[],meetings:[],settings:{language:"en",created_at:now(),mo
 function setData(d,file,pw){Object.assign(S,{people:d.people,meetings:d.meetings,settings:d.settings,file,pw,dirty:false,sel:null,q:"",open:true});render()}
 function pickFile(){return new Promise(res=>{const i=document.createElement("input");i.type="file";i.onchange=()=>res(i.files[0]);i.click()})}
 async function openFile(){
- const f=await pickFile();if(!f)return;if(!/\.xlsx$/i.test(f.name)){alert(t("notx"));return}const buf=await f.arrayBuffer();let pw="",d;
- try{d=await load(buf)}catch(e){const enc=new Uint8Array(buf)[0]===0xD0;if(!enc){alert(e.message);return}
-  for(;;){pw=prompt(t("pw"));if(pw===null)return;try{d=await load(buf,pw);break}catch(e2){alert(t("bad"))}}}
+ const f=await pickFile();if(!f)return;if(!/\.xlsx$/i.test(f.name)){note(t("notx"));return}const buf=await f.arrayBuffer();let pw="",d;
+ try{d=await load(buf)}catch(e){const enc=new Uint8Array(buf)[0]===0xD0;if(!enc){note(e.message);return}
+  let err="";for(;;){pw=await askPw(t("pw"),{err});if(pw===null)return;try{d=await load(buf,pw);break}catch(e2){err=t("bad")}}}
  setData(d,f.name,pw);
 }
-function download(f){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);setTimeout(()=>alert(t("dl")+"\n"+f.name),300)}
-async function goShare(){const r=S.ready;try{await navigator.share({files:[r.file]})}catch(e){if(e.name==="AbortError")return;download(r.file);alert(t("shareFail"))}Object.assign(S,{dirty:false,last:r.stamp,ready:null});render()}
+function download(f){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);setTimeout(()=>note(t("dl")+"\n"+f.name),300)}
+async function goShare(){const r=S.ready;try{await navigator.share({files:[r.file]})}catch(e){if(e.name==="AbortError")return;download(r.file);note(t("shareFail"))}Object.assign(S,{dirty:false,last:r.stamp,ready:null});render()}
 async function exportFile(mode){
  const s0=$("#st");if(s0)s0.textContent="…";
- let pw=S.pw;if(!pw){pw=prompt(t("pw2"));if(!pw||pw.length<8)return;if(prompt(t("pw"))!==pw)return}
+ let pw=S.pw;if(!pw){pw=await askPw(t("pw2"),{confirm:true});if(!pw)return}
  try{const{wb,stamp}=await build(),bytes=await wb.outputAsync({type:"uint8array",password:pw});
   const chk=await load(bytes,pw);if(chk.people.length!==S.people.length||chk.meetings.length!==S.meetings.length)throw Error(t("ver"));
   const name=S.file||`Friend-Management-${stamp.slice(0,10)}.xlsx`,file=new File([bytes],name,{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
   if(mode==="share"&&navigator.canShare&&navigator.canShare({files:[file]})){Object.assign(S,{pw,file:name,ready:{file,stamp}});render();return}
   download(file);
   Object.assign(S,{pw,file:name,dirty:false,last:stamp});render();
- }catch(e){alert(e.message)}
+ }catch(e){note(e.message)}
 }
 const dirty=()=>{S.dirty=true;S.ready=null;status()};
 function status(){const e=$("#st");if(e){e.className="st "+(S.dirty?"dirty":"ok");e.textContent=`${S.file||"—"}  ${S.dirty?t("dirty"):t("ok")}  ${t("last")}: ${S.last?S.last.replace("T"," "):t("never")}`}}
@@ -61,9 +69,9 @@ function fld(o,pre,k){const v=esc(o[k]);
 const nm=p=>esc(p.name)+(p.nickname?" ("+esc(p.nickname)+")":"");
 function personForm(p){return `<div class="card">${["name","nickname","notes"].map(k=>fld(p,"f",k)).join("")}</div>`+GR.map(([g,ks])=>`<details class="card"><summary>${t(g)} · ${t("optional")}</summary>${ks.map(k=>fld(p,"f",k)).join("")}</details>`).join("")+`<div class="card">${lab("eligible",yn("el",p.eligible!==false))}</div><div class="row"><button class="p" id="sp">${t("saveP")}</button><button id="cx">${t("cancel")}</button></div>`}
 function savePerson(p,isNew){const o={};PF.forEach(k=>{if(k!=="phone")o[k]=$("#f-"+k).value.trim()});const n=$("#f-phone").value.replace(/[\s().-]/g,""),cc=$("#f-cc").value;o.phone=n?(cc&&!n.startsWith("+")?cc+" "+n:n):"";
- if(!o.name)return alert(t("name"));if(o.phone&&!/^(\+\d{1,3} )?\+?\d{6,15}$/.test(o.phone))return alert(t("phone"));
- for(const k of["first_met","last_known"])if(o[k]&&!/^\d{4}-\d{2}-\d{2}$/.test(o[k]))return alert(t(k));
- if(o.birthday&&!/^(\d{4}-)?\d{2}-\d{2}$/.test(o.birthday))return alert(t("birthday"));
+ if(!o.name)return note(t("name"));if(o.phone&&!/^(\+\d{1,3} )?\+?\d{6,15}$/.test(o.phone))return note(t("phone"));
+ for(const k of["first_met","last_known"])if(o[k]&&!/^\d{4}-\d{2}-\d{2}$/.test(o[k]))return note(t(k));
+ if(o.birthday&&!/^(\d{4}-)?\d{2}-\d{2}$/.test(o.birthday))return note(t("birthday"));
  if(o.birthday&&document.querySelector("input[name=ny]:checked").value==="1")o.birthday=o.birthday.slice(5);o.eligible=document.querySelector("input[name=el]:checked").value==="1";Object.assign(p,o,{updated_at:now()});if(isNew)S.people.push(p);S.sel=p.id;S.view="home";dirty();render()}
 const book=p=>`<div class="card"><b>${nm(p)}</b><div class="m">${t("last_met")}: ${lastMet(p)||t("unknown")}\n${esc(p.notes)}</div></div>`+GR.map(([g,ks])=>{const r=ks.filter(k=>p[k]);return r.length?`<div class="card"><b>${t(g)}</b>${r.map(k=>`<div class="m"><b>${t(k)}</b>\n${esc(p[k])}</div>`).join("")}</div>`:""}).join("");
 const mCard=m=>{const p=S.people.find(x=>x.id===m.person_id);return `<div class="card"><b data-p="${esc(p.id)}">${nm(p)} | ${esc(m.date)} ${esc(m.time)}</b><div class="m">${["place","agenda","conversation","followup"].filter(k=>m[k]).map(k=>t(k)+": "+esc(m[k])).join("\n")}${m.due?"\n"+t("due")+": "+esc(m.due)+(m.done?" ✓":""):""}</div><div class="row"><button data-e="${esc(m.id)}">${t("editS")}</button><button class="d" data-d="${esc(m.id)}">${t("del")}</button></div></div>`};
@@ -72,7 +80,7 @@ function render(){const a=$("#app");$("#about").textContent=t("about");$("#lang"
  const p=P();
  if(S.view==="edit"){const o=S.editP||p;a.innerHTML=`<button id="bk">‹ ${t("back")}</button>`+personForm(o);$("#bk").onclick=()=>{S.view="home";render()};$("#sp").onclick=()=>savePerson(o,!p);$("#cx").onclick=()=>{S.view="home";render()};return}
  if(S.view==="meet"){const m=S.editM;a.innerHTML=`<button id="bk">‹ ${t("back")}</button><div class="card"><b>${nm(p)}</b>${MF.map(k=>fld(m,"m",k)).join("")}${lab("done",yn("dn",m.done))}</div><div class="row"><button class="p" id="ms">${t("saveP")}</button><button id="cx">${t("cancel")}</button></div>`;
-  $("#cx").onclick=$("#bk").onclick=()=>{S.view="home";render()};$("#ms").onclick=()=>{const o={};MF.forEach(k=>o[k]=$("#m-"+k).value.trim());if(!o.date)return alert(t("date"));o.done=document.querySelector("input[name=dn]:checked").value==="1";Object.assign(m,o,{updated_at:now()});if(!S.meetings.includes(m))S.meetings.push(m);S.view="home";dirty();render()};return}
+  $("#cx").onclick=$("#bk").onclick=()=>{S.view="home";render()};$("#ms").onclick=()=>{const o={};MF.forEach(k=>o[k]=$("#m-"+k).value.trim());if(!o.date)return note(t("date"));o.done=document.querySelector("input[name=dn]:checked").value==="1";Object.assign(m,o,{updated_at:now()});if(!S.meetings.includes(m))S.meetings.push(m);S.view="home";dirty();render()};return}
  if(S.view==="card")return cardView();
  if(S.view==="cal")return calView();
  const q=S.q.trim().toLowerCase(),has=(o,ks)=>ks.some(k=>String(o[k]??"").toLowerCase().includes(q)),pp=id=>S.people.find(x=>x.id===id)||{};
@@ -89,15 +97,15 @@ function render(){const a=$("#app");$("#about").textContent=t("about");$("#lang"
  $$("[data-p]",b=>b.onclick=()=>{S.sel=b.dataset.p;S.q="";render()});
  $("#ap").onclick=()=>{S.sel=null;S.editP=Object.fromEntries(PFM.map(x=>[x[0],""]));Object.assign(S.editP,{id:id(),eligible:true,created_at:now(),updated_at:now()});S.view="edit";render()};
  if(p&&!q){$("#ep").onclick=()=>{S.editP=null;S.view="edit";render()};$("#am").onclick=()=>{S.editM=Object.fromEntries(MC.map(k=>[k,""]));Object.assign(S.editM,{id:id(),person_id:p.id,date:today(),done:false,created_at:now(),updated_at:now()});S.view="meet";render()};
-  $("#dp").onclick=()=>{if(confirm(t("delF")+"?")){S.people=S.people.filter(x=>x!==p);S.meetings=S.meetings.filter(m=>m.person_id!==p.id);S.sel=null;dirty();render()}}}
+  $("#dp").onclick=()=>{askYes(t("delF")+"?").then(ok=>{if(ok){S.people=S.people.filter(x=>x!==p);S.meetings=S.meetings.filter(m=>m.person_id!==p.id);S.sel=null;dirty();render()}})}}
  $$("[data-e]",b=>b.onclick=()=>{S.editM=S.meetings.find(m=>m.id===b.dataset.e);S.sel=S.editM.person_id;S.view="meet";render()});
- $$("[data-d]",b=>b.onclick=()=>{if(confirm(t("del")+"?")){S.meetings=S.meetings.filter(m=>m.id!==b.dataset.d);dirty();render()}})}
+ $$("[data-d]",b=>b.onclick=()=>{askYes(t("del")+"?").then(ok=>{if(ok){S.meetings=S.meetings.filter(m=>m.id!==b.dataset.d);dirty();render()}})})}
 function cardView(){const c=S.card,PR={bg:["#F2FAEF","#FFF7D6","#FDE7EC","#E5F0FF","#FFFFFF","#243326"],fg:["#243326","#4D873B","#C74646","#1F3A8A","#000000","#FFFFFF"]};
  $("#app").innerHTML=`<button id="bk">‹ ${t("back")}</button><div class="card"><div id="pvw"><canvas id="cv" width="1080" height="1080"></canvas><div id="ch" class="m"></div></div><div class="m">${esc(t("cardHelp"))}</div>${lab("titleC",`<input id="c-t" value="${esc(c.t)}">`)}${lab("cardText",`<textarea id="c-b" rows="5">${esc(c.b)}</textarea>`)}${lab("card_date",`<div class="row"><input id="c-d" type="date" value="${c.d}"><button type="button" class="clr" data-clr="c-d">${t("clear")}</button></div>`)}${lab("sig",`<input id="c-s" value="${esc(c.s)}">`)}${lab("img",`<div class="row"><input type="file" id="c-i" accept="image/*"><button class="d" id="c-ir">${t("del")}</button></div>`)}${lab("fitFill",`<select id="c-fit"><option value="fill"${c.fit!=="all"?" selected":""}>${t("fitFill")}</option><option value="all"${c.fit==="all"?" selected":""}>${t("fitAll")}</option></select>`)}${[["zoom","z",100,300,Math.round((c.z||1)*100)],["photoH","h",200,620,c.h||360],["posX","px",-100,100,c.px||0],["posY","py",-100,100,c.py||0]].map(([k,i,mn,mx,v])=>lab(k,`<input type="range" id="c-${i}" min="${mn}" max="${mx}" value="${v}">`)).join("")}<button id="c-rs">${t("reset")}</button>
  ${["bg","fg"].map(k=>lab(k==="bg"?"bg_color":"text_color",`<div class="row">${PR[k].map(v=>`<button data-c="${k}|${v}" style="background:${v};min-height:40px"></button>`).join("")}<input type="color" id="c-${k}" value="${c[k]}"></div>`)).join("")}
 <div class="row"><button class="p" id="cs">${t("saveD")}</button><button id="csh">${t("share")}</button><button id="cb">${t("cancel")}</button></div></div>`;
  $$("#app input,#app textarea",e=>e.oninput=draw);$$("#app select",e=>e.onchange=draw);$$("[data-c]",b=>b.onclick=()=>{const[k,v]=b.dataset.c.split("|");$("#c-"+k).value=v;draw()});
- $("#cb").onclick=$("#bk").onclick=()=>{S.view="home";render()};$("#cs").onclick=()=>S.cf&&download(S.cf);$("#csh").onclick=async()=>{if(!S.cf)return;try{await navigator.share({files:[S.cf]})}catch(e){if(e.name!=="AbortError"){download(S.cf);alert(t("shareFail"))}}};$("#c-i").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{c.img=im;draw()};im.src=URL.createObjectURL(f)};$("#c-rs").onclick=()=>{["z","h","px","py","fit"].forEach(k=>delete c[k]);cardView()};$("#c-ir").onclick=()=>{c.img=null;$("#c-i").value="";draw()};draw()}
+ $("#cb").onclick=$("#bk").onclick=()=>{S.view="home";render()};$("#cs").onclick=()=>S.cf&&download(S.cf);$("#csh").onclick=async()=>{if(!S.cf)return;try{await navigator.share({files:[S.cf]})}catch(e){if(e.name!=="AbortError"){download(S.cf);note(t("shareFail"))}}};$("#c-i").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{c.img=im;draw()};im.src=URL.createObjectURL(f)};$("#c-rs").onclick=()=>{["z","h","px","py","fit"].forEach(k=>delete c[k]);cardView()};$("#c-ir").onclick=()=>{c.img=null;$("#c-i").value="";draw()};draw()}
 function draw(){const c=S.card;["t","b","d","s"].forEach(k=>c[k]=$("#c-"+k).value);c.bg=$("#c-bg").value;c.fg=$("#c-fg").value;c.z=(+$("#c-z").value||100)/100;c.h=+$("#c-h").value||360;c.px=+$("#c-px").value||0;c.py=+$("#c-py").value||0;c.fit=$("#c-fit").value;S.cf=null;
  const cv=$("#cv"),x=cv.getContext("2d"),Z=1080,M=115,W=850,msg=s=>{$("#ch").textContent=s};x.fillStyle=c.bg;x.fillRect(0,0,Z,Z);
  const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(u=>u<=.03928?u/12.92:((u+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]},[hi,lo]=[lum(c.bg),lum(c.fg)].sort((a,b)=>b-a);
@@ -109,7 +117,7 @@ function draw(){const c=S.card;["t","b","d","s"].forEach(k=>c[k]=$("#c-"+k).valu
  x.font="bold "+F(52);hd.forEach(l=>{x.fillText(l,M,y);y+=68});if(c.d){x.font=F(28);x.fillText(c.d,M,y+4);y+=50}y+=25;if(y+bd.length*58>Z-235)return msg(t("tooLong"));
  x.font=F(40);bd.forEach(l=>{x.fillText(l,M,y);y+=58});x.font=F(28);["Friend Management",APP_URL].forEach((s,i)=>x.fillText(s,Z-M-x.measureText(s).width,Z-187+i*42));if(c.s)x.fillText(c.s,M,Z-145);
  msg("");cv.toBlob(b=>{S.cf=b&&new File([b],`friend-card-${today()}.png`,{type:"image/png"})},"image/png")}
-$("#about").onclick=()=>alert(t("aboutT"));$("#lang").innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");$("#lang").onchange=e=>{S.lang=e.target.value;localStorage.setItem("fm-lang2",S.lang);render()};
+$("#about").onclick=()=>note(t("aboutT"));$("#lang").innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");$("#lang").onchange=e=>{S.lang=e.target.value;localStorage.setItem("fm-lang2",S.lang);render()};
 addEventListener("beforeunload",e=>{if(S.dirty){e.preventDefault();e.returnValue=""}});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");render();
 
