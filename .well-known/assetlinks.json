@@ -3,6 +3,8 @@
       "target": {
         "namespace": "android_app",
         "package_name": "io.github.friendmhk.friendmanagement",
-        "sha256_cert_fingerprints": ["43:FB:22:71:50:01:8B:3A:50:80:40:82:68:60:37:B5:2B:4D:D5:51:A9:7C:E6:11:4B:6B:07:D1:8E:E4:63:FC"]
+        "sha256_cert_fingerprints": ["43:FB:22:71:50:01:8B:3A:50:80:40:82:68:60:37:B5:2B:4D:D5:51:A9:7C:E6:11:4B:6B:07:D1:8E:E4:63:FC",
+                                      "C3:03:58:D3:26:4E:FE:A1:AD:1D:0B:C7:40:F9:71:87:25:50:71:10:45:7C:46:6D:38:F7:92:26:D1:A3:36:D7"
+        ]
       }
     }]
