@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.friendmhk.friendmanagement",
+        "sha256_cert_fingerprints": ["43:FB:22:71:50:01:8B:3A:50:80:40:82:68:60:37:B5:2B:4D:D5:51:A9:7C:E6:11:4B:6B:07:D1:8E:E4:63:FC"]
+      }
+    }]
