@@ -35,9 +35,9 @@ async function build(){
 }
 const mk=()=>({people:[],meetings:[],settings:{language:"en",created_at:now(),monthly_enabled:false,next_monthly:"",last_suggested_person_id:""}});
 function setData(d,file,pw){Object.assign(S,{people:d.people,meetings:d.meetings,settings:d.settings,file,pw,dirty:false,sel:null,q:"",open:true});render()}
-function pickFile(){return new Promise(res=>{const i=document.createElement("input");i.type="file";i.onchange=()=>res(i.files[0]);i.click()})}
-async function openFile(){
- const f=await pickFile();if(!f)return;if(!/\.xlsx$/i.test(f.name)){note(t("notx"));return}const buf=await f.arrayBuffer();let pw="",d;
+function pickFile(any){return new Promise(res=>{const i=document.createElement("input");i.type="file";if(!any)i.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";i.onchange=()=>res(i.files[0]);i.click()})}
+async function openFile(any){
+ const f=await pickFile(any===true);if(!f)return;if(!/\.xlsx$/i.test(f.name)){note(t("notx"));return}const buf=await f.arrayBuffer();let pw="",d;
  try{d=await load(buf)}catch(e){const enc=new Uint8Array(buf)[0]===0xD0;if(!enc){note(e.message);return}
   let err="";for(;;){pw=await askPw(t("pw"),{err});if(pw===null)return;try{d=await load(buf,pw);break}catch(e2){err=t("bad")}}}
  setData(d,f.name,pw);
@@ -77,7 +77,7 @@ function savePerson(p,isNew){const o={};PF.forEach(k=>{if(k!=="phone")o[k]=$("#f
 const book=p=>`<div class="card"><b>${nm(p)}</b><div class="m">${t("last_met")}: ${lastMet(p)||t("unknown")}\n${esc(p.notes)}</div></div>`+GR.map(([g,ks])=>{const r=ks.filter(k=>p[k]);return r.length?`<div class="card"><b>${t(g)}</b>${r.map(k=>`<div class="m"><b>${t(k)}</b>\n${esc(p[k])}</div>`).join("")}</div>`:""}).join("");
 const mCard=m=>{const p=S.people.find(x=>x.id===m.person_id);return `<div class="card"><b data-p="${esc(p.id)}">${nm(p)} | ${esc(m.date)} ${esc(m.time)}</b><div class="m">${["place","agenda","conversation","followup"].filter(k=>m[k]).map(k=>t(k)+": "+esc(m[k])).join("\n")}${m.due?"\n"+t("due")+": "+esc(m.due)+(m.done?" ✓":""):""}</div><div class="row"><button data-e="${esc(m.id)}">${t("editS")}</button><button class="d" data-d="${esc(m.id)}">${t("del")}</button></div></div>`};
 function render(){const a=$("#app");$("#about").textContent=t("about");$("#lang").value=S.lang;
- if(!S.open){a.innerHTML=`<div class="card"><button class="p" id="o">${t("open")}</button> <button id="n">${t("new")}</button></div>`;$("#o").onclick=openFile;$("#n").onclick=()=>setData(mk(),"","");return}
+ if(!S.open){a.innerHTML=`<div class="card"><button class="p" id="o">${t("open")}</button> <button id="n">${t("new")}</button></div><p><button id="oa" class="lnk">${t("openAny")}</button></p>`;$("#o").onclick=()=>openFile(false);$("#oa").onclick=()=>openFile(true);$("#n").onclick=()=>setData(mk(),"","");return}
  const p=P();
  if(S.view==="edit"){const o=S.editP||p;a.innerHTML=`<button id="bk">‹ ${t("back")}</button>`+personForm(o);$("#bk").onclick=()=>{S.view="home";render()};$("#sp").onclick=()=>savePerson(o,!p);$("#cx").onclick=()=>{S.view="home";render()};return}
  if(S.view==="meet"){const m=S.editM;a.innerHTML=`<button id="bk">‹ ${t("back")}</button><div class="card"><b>${nm(p)}</b>${MF.map(k=>fld(m,"m",k)).join("")}${lab("done",yn("dn",m.done))}</div><div class="row"><button class="p" id="ms">${t("saveP")}</button><button id="cx">${t("cancel")}</button></div>`;
