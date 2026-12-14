@@ -14,6 +14,7 @@ const askPw=(msg,{confirm:cf=false,err=""}={})=>dlg(`<h3>${esc(msg)}</h3><div cl
  const go=()=>{if(!A.value)return;if(cf){if(A.value.length<8){E.textContent=t("pwShort");return}if(A.value!==B.value){E.textContent=t("pwMismatch");return}}d(A.value)};
  sh.onclick=()=>{const hide=A.type==="password";[A,B].forEach(x=>{if(x)x.type=hide?"text":"password"});sh.textContent=t(hide?"hidePw":"showPw")};
  o.querySelector("[data-k=ok]").onclick=go;o.querySelector("[data-k=no]").onclick=()=>d(null);o.onkeydown=e=>{if(e.key==="Enter")go()}});
+async function changePw(){const p=await askPw(t("pw2"),{confirm:true});if(!p)return;S.pw=p;S.ready=null;dirty();await note(t("pwChanged"));render()}
 async function load(buf,pw){
  const wb=await X.fromDataAsync(buf,pw?{password:pw}:undefined);
  const rows=n=>{const ws=wb.sheet(n);if(!ws)throw Error("Missing sheet: "+n);const v=ws.usedRange().value(),h=v[0];return v.slice(1).filter(r=>r.some(c=>c!==undefined&&c!=="")).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]===undefined?"":r[i]])))};
@@ -88,11 +89,12 @@ function render(){const a=$("#app");$("#about").textContent=t("about");$("#lang"
  const ids=new Set(mm.map(m=>m.person_id)),nmc=(x,y)=>String(x.name).localeCompare(y.name),cmp={name:nmc,old:(x,y)=>(lastMet(x)||"9999").localeCompare(lastMet(y)||"9999")||nmc(x,y),new:(x,y)=>(lastMet(y)||"").localeCompare(lastMet(x)||"")||nmc(x,y)}[S.sort||"name"],list=S.people.filter(x=>!q||has(x,PF)||ids.has(x.id)).sort(cmp);
  const snip=x=>{if(!q)return"";const k=PF.find(k=>String(x[k]??"").toLowerCase().includes(q));if(!k)return"";const v=String(x[k]),i=v.toLowerCase().indexOf(q);return `<small>${t(k)}: …${esc(v.slice(Math.max(0,i-15),i+q.length+25))}…</small>`};
  a.innerHTML=`${p?`<button id="bk">‹ ${t("back")}</button>`:""}<div id="st"></div><div class="row"><button class="p" id="ap">＋ ${t("add")}</button><button id="cl">📅 ${t("cal")}</button><button id="cd">${t("share_card")}</button></div>
+ <div class="row"><button id="cp">🔑 ${t("change_password")}</button></div>
  <input id="q" placeholder="${t("searchAll")}" value="${esc(S.q)}"><select id="so">${[["name","sortName"],["old","sortOld"],["new","sortNew"]].map(([v,k])=>`<option value="${v}"${(S.sort||"name")===v?" selected":""}>${t(k)}</option>`).join("")}</select>
  <div class="card">${list.map(x=>`<button class="pl" data-p="${esc(x.id)}" style="${x.id===S.sel?"background:#4D873B;color:#fff":""}">${nm(x)}<small>${t("last_met")}: ${lastMet(x)||t("unknown")}${lastMet(x)?" · "+t("daysAgo").replace("{n}",Math.max(0,Math.floor((Date.now()-new Date(lastMet(x)+"T00:00"))/864e5))):""}</small>${snip(x)}</button>`).join("")||"—"}</div>
  ${p&&!q?book(p)+`<div class="row"><button id="ep">${t("editB")}</button><button id="am">${t("add_meeting")}</button><button class="d" id="dp">${t("delF")}</button></div>`:""}${mm.map(mCard).join("")}
  <div class="bar">${S.ready?`<button class="p" id="go">${t("go")}: ${esc(S.ready.file.name)}</button>`:""}<div class="row"><button class="p" id="x">${t("saveD")}</button><button id="xs">${t("shareCopy")}</button></div><div class="m">${t("shareNote")}</div></div>`;
- status();if($("#bk"))$("#bk").onclick=()=>{S.sel=null;render()};$("#x").onclick=()=>exportFile("save");$("#xs").onclick=()=>exportFile("share");if($("#go"))$("#go").onclick=goShare;$("#so").onchange=e=>{S.sort=e.target.value;render()};$("#cl").onclick=()=>{S.view="cal";render()};$("#cd").onclick=()=>{S.view="card";S.card=S.card||{t:t("cardTitle0"),b:"",d:today(),s:"",bg:"#F2FAEF",fg:"#243326"};render()};
+ status();if($("#bk"))$("#bk").onclick=()=>{S.sel=null;render()};$("#x").onclick=()=>exportFile("save");$("#xs").onclick=()=>exportFile("share");if($("#go"))$("#go").onclick=goShare;$("#so").onchange=e=>{S.sort=e.target.value;render()};$("#cp").onclick=changePw;$("#cl").onclick=()=>{S.view="cal";render()};$("#cd").onclick=()=>{S.view="card";S.card=S.card||{t:t("cardTitle0"),b:"",d:today(),s:"",bg:"#F2FAEF",fg:"#243326"};render()};
  $("#q").oninput=e=>{S.q=e.target.value;const c=e.target.selectionStart;render();$("#q").focus();$("#q").setSelectionRange(c,c)};
  $$("[data-p]",b=>b.onclick=()=>{S.sel=b.dataset.p;S.q="";render()});
  $("#ap").onclick=()=>{S.sel=null;S.editP=Object.fromEntries(PFM.map(x=>[x[0],""]));Object.assign(S.editP,{id:id(),eligible:true,created_at:now(),updated_at:now()});S.view="edit";render()};
